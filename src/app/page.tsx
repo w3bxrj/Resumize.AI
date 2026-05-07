@@ -94,7 +94,7 @@ export default function Home() {
       });
     }, 1500);
 
-    const waitTimeout = setTimeout(() => setShowLongWaitMessage(true), 10000);
+    const waitTimeout = setTimeout(() => setShowLongWaitMessage(true), 8000);
 
     try {
       const formData = new FormData();
@@ -383,7 +383,7 @@ export default function Home() {
                     <div className="animate-fade-in" style={{ marginTop: '32px', color: 'var(--accent-color)', fontSize: '0.875rem', background: 'rgba(59, 130, 246, 0.05)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', display: 'inline-block' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div className="animate-spin" style={{ width: '12px', height: '12px', border: '2px solid transparent', borderTopColor: 'currentColor', borderRadius: '50%' }}></div>
-                        AI analysis taking longer than expected... Switching to backup systems.
+                        Analyzing with backup AI systems... Please stay with us.
                       </div>
                     </div>
                   )}

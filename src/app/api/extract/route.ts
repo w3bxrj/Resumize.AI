@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
-import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { generateWithFallback } from '@/lib/ai-models';
 import { analysisSchema } from '@/lib/schema';
 
 // Allow this API route to run for up to 60 seconds
@@ -40,10 +39,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unsupported file type. Only PDF, DOCX, and TXT are supported.' }, { status: 400 });
     }
 
-    // Call LLM using Vercel AI SDK
-    const { object } = await generateObject({
-      model: google('gemini-2.5-flash'),
-      schema: analysisSchema,
+    // Performance Optimization: Trim and clean text to save tokens
+    const cleanedText = extractedText
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 6000);
+
+    // Call LLM using our resilient orchestration utility
+    const object = await generateWithFallback({
       system: `You are an expert technical recruiter and resume reviewer.
 You are evaluating a candidate's resume for the role of "${role}".
 Analyze the provided resume text and extract structured feedback.
@@ -51,13 +54,27 @@ Be brutal but constructive. If the resume is poor, the fit score should be low.
 Focus on measurable achievements and strong action verbs for bullet rewrites.
 Identify transferable skills the candidate has that are valuable for the target role.
 Identify 2-3 transitional or adjacent roles that fit the candidate's profile, especially if the current fit score is low.`,
-      prompt: `Here is the candidate's resume text:\n\n${extractedText}`,
+      prompt: `Here is the candidate's resume text:\n\n${cleanedText}`,
     });
 
-    return NextResponse.json({ text: extractedText, analysis: object });
+    return NextResponse.json({ text: cleanedText, analysis: object });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error processing document:', error);
-    return NextResponse.json({ error: 'Failed to process document' }, { status: 500 });
+    
+    // Mask specific provider errors (429, 503, etc.) with user-friendly messages
+    const status = error?.status || 500;
+    
+    if (status === 429 || status === 503 || error.message?.includes('model') || error.message?.includes('limit')) {
+      return NextResponse.json(
+        { error: 'AI systems are currently busy. Retrying analysis...' }, 
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: 'Analysis failed. Please try again with a different file.' }, 
+      { status: 500 }
+    );
   }
 }

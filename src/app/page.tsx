@@ -18,15 +18,37 @@ export default function Home() {
     }
   };
 
-  // Fake AI analysis
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!file || !selectedRole) return;
     setStatus('analyzing');
     
-    // Simulate API delay
-    setTimeout(() => {
-      setStatus('complete');
-    }, 3500);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const res = await fetch('/api/extract', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to extract text');
+      }
+
+      const data = await res.json();
+      console.log('Extracted Text length:', data.text?.length);
+      console.log('Extracted Text preview:', data.text?.substring(0, 200));
+      
+      // Simulate the AI processing time for the demo
+      setTimeout(() => {
+        setStatus('complete');
+      }, 2000);
+
+    } catch (error) {
+      console.error(error);
+      setStatus('idle');
+      alert('Failed to process document. Please try again.');
+    }
   };
 
   // Score count-up animation

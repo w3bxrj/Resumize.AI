@@ -9,7 +9,11 @@ export const analysisSchema = z.object({
     suggested: z.string().describe('A stronger, metric-driven rewrite of the original bullet.'),
     reasoning: z.string().describe('Brief explanation of why the new bullet is better.')
   })).describe('A list of 2-3 bullet point rewrites.'),
-  transferableSkills: z.array(z.string()).describe('A list of skills the candidate has that are valuable for this role, even if not an exact match.')
+  transferableSkills: z.array(z.string()).describe('A list of skills the candidate has that are valuable for this role, even if not an exact match.'),
+  transitionalRoles: z.array(z.object({
+    role: z.string().describe('An adjacent or intermediate role that fits the candidate profile.'),
+    reasoning: z.string().describe('Why this role is a good transition for the candidate.')
+  })).describe('2-3 suggested transitional or adjacent roles.')
 });
 
 export type AnalysisOutput = z.infer<typeof analysisSchema>;

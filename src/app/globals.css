@@ -169,6 +169,43 @@ body {
   to { transform: scale(1); opacity: 1; }
 }
 
+/* AI Orb */
+.ai-orb {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #60a5fa 0%, #3b82f6 50%, transparent 100%);
+  filter: blur(5px);
+  box-shadow: 0 0 30px rgba(59, 130, 246, 0.5);
+  animation: orbBreath 3s ease-in-out infinite;
+  margin: 0 auto 32px;
+  position: relative;
+}
+
+.ai-orb::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(192, 132, 252, 0.4) 0%, transparent 70%);
+  animation: orbRotate 10s linear infinite;
+}
+
+@keyframes orbBreath {
+  0%, 100% { transform: scale(1); opacity: 0.8; box-shadow: 0 0 30px rgba(59, 130, 246, 0.5); }
+  50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 60px rgba(59, 130, 246, 0.8); }
+}
+
+@keyframes orbRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.role-item-hover:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: var(--accent-color);
+}
+
 /* Ambient Effects */
 .ambient-bg {
   position: fixed;

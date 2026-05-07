@@ -3,12 +3,30 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnalysisOutput } from '@/lib/schema';
 
-const roles = ['Software Engineer', 'Product Manager', 'Data Scientist', 'UX Designer'];
+const ROLE_TAXONOMY = {
+  "Engineering": [
+    "Software Engineer", "Frontend Engineer", "Backend Engineer", "Full Stack Developer", 
+    "DevOps Engineer", "Cloud Engineer", "Mobile Engineer", "Security Engineer", "Embedded Systems Engineer"
+  ],
+  "Data & AI": [
+    "Data Scientist", "Data Analyst", "Machine Learning Engineer", "AI Researcher", "Data Engineer"
+  ],
+  "Product & Design": [
+    "Product Manager", "Product Designer", "UX Researcher", "UI Designer", "Art Director"
+  ],
+  "Business & Ops": [
+    "Business Analyst", "Operations Manager", "Project Manager", "Sales Engineer", "Marketing Manager"
+  ]
+};
+
+const TRENDING_ROLES = ["Software Engineer", "Product Manager", "Data Scientist", "UX Designer", "Full Stack Developer"];
 
 export default function Home() {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete'>('idle');
   const [loadingStage, setLoadingStage] = useState(0);
   const [analysis, setAnalysis] = useState<AnalysisOutput | null>(null);
@@ -16,16 +34,26 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const getFitLabel = (score: number) => {
-    if (score >= 70) return { label: 'Strong Match', color: '#86efac' };
-    if (score >= 40) return { label: 'Moderate Match', color: '#93c5fd' };
-    return { label: 'Weak Match', color: '#fca5a5' };
+    if (score >= 75) return { label: 'Strong Match', color: '#86efac' };
+    if (score >= 55) return { label: 'Moderate Match', color: '#93c5fd' };
+    if (score >= 35) return { label: 'Emerging Match', color: '#fcd34d' };
+    return { label: 'Exploratory Match', color: '#fca5a5' };
   };
+
+  const filteredTaxonomy = Object.entries(ROLE_TAXONOMY).reduce((acc, [category, roles]) => {
+    const matchingRoles = roles.filter(role => 
+      role.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    if (matchingRoles.length > 0) acc[category] = matchingRoles;
+    return acc;
+  }, {} as Record<string, string[]>);
 
   const loadingStages = [
     'Uploading Resume...',
     'Extracting Experience...',
-    'Analyzing Role Match...',
-    'Generating Improvements...',
+    'Identifying Transferable Skills...',
+    'Analyzing Career Alignment...',
+    'Generating Resume Optimizations...',
     'Finalizing Recommendations...'
   ];
 
@@ -125,7 +153,7 @@ export default function Home() {
             Zero-Prompt <span className="text-gradient">Resume Helper</span>
           </h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.25rem', maxWidth: '600px', margin: '0 auto' }}>
-            Upload your resume, select your target role, and get instant, intelligent feedback without typing a single prompt.
+            Upload your resume and select your target role to get instant, intelligent feedback.
           </p>
         </header>
 
@@ -180,29 +208,103 @@ export default function Home() {
           </section>
 
           {/* Role Selection */}
-          <section className="glass-panel" style={{ opacity: file ? 1 : 0.5, pointerEvents: file ? 'auto' : 'none', transition: 'all 0.3s ease' }}>
-            <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Select Target Role</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '12px' }}>
-              {roles.map(role => (
+          <section className="glass-panel" style={{ opacity: file ? 1 : 0.5, pointerEvents: file ? 'auto' : 'none', transition: 'all 0.3s ease', position: 'relative', zIndex: 10 }}>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>What role are you targeting?</h3>
+            
+            {/* Search Input */}
+            <div style={{ position: 'relative', marginBottom: '20px' }}>
+              <input 
+                type="text" 
+                placeholder="Search for a role (e.g. Backend Engineer)..."
+                className="glass-panel"
+                style={{ width: '100%', padding: '16px 20px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', outline: 'none' }}
+                value={selectedRole || searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setSelectedRole(null);
+                  setIsDropdownOpen(true);
+                }}
+                onFocus={() => setIsDropdownOpen(true)}
+              />
+              
+              {isDropdownOpen && (
                 <div 
-                  key={role} 
-                  className={`role-card ${selectedRole === role ? 'selected' : ''}`}
-                  onClick={() => setSelectedRole(role)}
+                  className="glass-panel" 
+                  style={{ 
+                    position: 'absolute', 
+                    top: 'calc(100% + 8px)', 
+                    left: 0, 
+                    right: 0, 
+                    maxHeight: '300px', 
+                    overflowY: 'auto', 
+                    zIndex: 100, 
+                    padding: '8px', 
+                    background: 'rgba(11, 15, 25, 0.95)',
+                    backdropFilter: 'blur(20px)'
+                  }}
                 >
-                  {role}
+                  {Object.keys(filteredTaxonomy).length === 0 ? (
+                    <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-secondary)' }}>No roles found matching "{searchTerm}"</div>
+                  ) : (
+                    Object.entries(filteredTaxonomy).map(([category, roles]) => (
+                      <div key={category} style={{ marginBottom: '12px' }}>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-color)', textTransform: 'uppercase', padding: '8px 12px', letterSpacing: '0.05em' }}>{category}</div>
+                        {roles.map(role => (
+                          <div 
+                            key={role} 
+                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', transition: 'all 0.2s' }}
+                            className="role-item-hover"
+                            onClick={() => {
+                              setSelectedRole(role);
+                              setSearchTerm(role);
+                              setIsDropdownOpen(false);
+                            }}
+                          >
+                            {role}
+                          </div>
+                        ))}
+                      </div>
+                    ))
+                  )}
                 </div>
-              ))}
+              )}
             </div>
+
+            {/* Trending Roles */}
+            {!selectedRole && !searchTerm && (
+              <>
+                <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>Trending Roles</div>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  {TRENDING_ROLES.map(role => (
+                    <div 
+                      key={role} 
+                      className={`role-card ${selectedRole === role ? 'selected' : ''}`}
+                      style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                      onClick={() => setSelectedRole(role)}
+                    >
+                      {role}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {selectedRole && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#86efac', fontSize: '0.875rem', marginTop: '12px' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Targeting <strong>{selectedRole}</strong>
+              </div>
+            )}
           </section>
 
           {/* Generate Button */}
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', position: 'relative', zIndex: 1 }}>
             <button 
               className={`btn-primary ${status === 'analyzing' ? 'animate-pulse' : ''}`}
               disabled={!file || !selectedRole || status !== 'idle'}
               onClick={handleGenerate}
             >
-              {status === 'analyzing' ? 'Analyzing Resume...' : 'Generate Feedback'}
+              {status === 'analyzing' ? 'AI is Processing...' : 'Analyze Career Fit'}
             </button>
           </div>
 
@@ -212,43 +314,43 @@ export default function Home() {
               
               {status === 'analyzing' || !analysis ? (
                 // AI Perception Loading State
-                <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                  <h2 style={{ fontSize: '1.5rem', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-                    <div className="skeleton" style={{ width: '32px', height: '32px', borderRadius: '50%' }}></div>
-                    <span className="text-gradient" style={{ transition: 'all 0.3s' }}>
+                <div style={{ textAlign: 'center', padding: '60px 0' }}>
+                  <div className="ai-orb"></div>
+                  <h2 style={{ fontSize: '1.75rem', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+                    <span className="text-gradient" style={{ transition: 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)', opacity: 1 }}>
                       {loadingStages[loadingStage]}
                     </span>
                   </h2>
-                  <div style={{ width: '100%', maxWidth: '400px', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '10px', margin: '0 auto 24px', overflow: 'hidden' }}>
+                  <div style={{ width: '100%', maxWidth: '400px', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '10px', margin: '0 auto 40px', overflow: 'hidden' }}>
                     <div 
                       style={{ 
                         width: `${((loadingStage + 1) / loadingStages.length) * 100}%`, 
                         height: '100%', 
                         background: 'linear-gradient(to right, #3b82f6, #8b5cf6)', 
-                        transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)',
-                        boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)'
+                        transition: 'width 1.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                        boxShadow: '0 0 20px rgba(59, 130, 246, 0.5)'
                       }} 
                     />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     {loadingStages.map((stage, idx) => (
                       <div key={idx} style={{ 
                         display: 'flex', 
                         alignItems: 'center', 
                         justifyContent: 'center', 
-                        gap: '8px', 
-                        fontSize: '0.875rem', 
-                        opacity: idx <= loadingStage ? 1 : 0.3,
+                        gap: '10px', 
+                        fontSize: '0.9rem', 
+                        opacity: idx === loadingStage ? 1 : idx < loadingStage ? 0.6 : 0.2,
                         color: idx < loadingStage ? '#86efac' : idx === loadingStage ? 'var(--text-primary)' : 'var(--text-secondary)', 
-                        transition: 'all 0.3s',
+                        transition: 'all 0.4s',
                         transform: idx === loadingStage ? 'scale(1.05)' : 'scale(1)'
                       }}>
                          {idx < loadingStage ? (
-                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                          ) : idx === loadingStage ? (
-                           <div className="animate-pulse" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-color)' }}></div>
+                           <div className="animate-pulse" style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-color)', boxShadow: '0 0 10px var(--accent-color)' }}></div>
                          ) : (
-                           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }}></div>
+                           <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }}></div>
                          )}
                          {stage}
                       </div>

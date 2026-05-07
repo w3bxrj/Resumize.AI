@@ -15,7 +15,9 @@ IMPORTANT: Your response must be a single, valid JSON object following this stru
   "bulletRewrites": [{"original": string, "suggested": string, "reasoning": string}],
   "transferableSkills": string[],
   "transitionalRoles": [{"role": string, "reasoning": string}],
-  "verdict": string
+  "verdict": string,
+  "overallIntegrityScore": number,
+  "groundingClaims": [{"claim": string, "sourceType": string, "confidence": "high"|"medium"|"low", "evidence": string, "reasoning": string}]
 }
 Return ONLY the JSON object. No markdown blocks, no preamble.
 `;
@@ -124,6 +126,8 @@ function synthesizeCompositeResult(results: { provider: string, data: AnalysisOu
     transferableSkills: tencentData.transferableSkills,
     transitionalRoles: gptData.transitionalRoles,
     verdict: gptData.verdict,
+    overallIntegrityScore: gptData.overallIntegrityScore,
+    groundingClaims: gptData.groundingClaims,
   };
 }
 

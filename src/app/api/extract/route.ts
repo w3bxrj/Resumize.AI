@@ -57,7 +57,15 @@ export async function POST(req: NextRequest) {
     // Call LLM using our new multi-model Hiring Panel orchestrator
     try {
       const object = await analyzeWithPanel(role, cleanedText);
-      return NextResponse.json({ success: true, text: cleanedText, analysis: object });
+      return NextResponse.json({ 
+        success: true, 
+        text: cleanedText, 
+        analysis: object,
+        grounding: {
+          overallIntegrityScore: object.overallIntegrityScore,
+          claims: object.groundingClaims
+        }
+      });
     } catch (aiError: any) {
       console.error('AI Panel Execution Failed:', aiError.message || aiError);
       return NextResponse.json(

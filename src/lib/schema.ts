@@ -14,7 +14,15 @@ export const analysisSchema = z.object({
     role: z.string().describe('An adjacent or intermediate role that fits the candidate profile.'),
     reasoning: z.string().describe('Why this role is a good transition for the candidate.')
   })).describe('2-3 suggested transitional or adjacent roles.'),
-  verdict: z.string().describe('A summary statement of the overall candidate potential.')
+  verdict: z.string().describe('A summary statement of the overall candidate potential.'),
+  overallIntegrityScore: z.number().describe('A score indicating how well the claims are supported by the document.'),
+  groundingClaims: z.array(z.object({
+    claim: z.string(),
+    sourceType: z.string(),
+    confidence: z.enum(['high', 'medium', 'low']),
+    evidence: z.string(),
+    reasoning: z.string(),
+  })).describe('Evidence grounding for the candidate profile.')
 });
 
 export type AnalysisOutput = z.infer<typeof analysisSchema>;

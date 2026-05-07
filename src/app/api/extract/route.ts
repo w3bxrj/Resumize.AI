@@ -13,25 +13,39 @@ export async function POST(req: NextRequest) {
     const role = formData.get('role') as string | null;
 
     if (!file || !role) {
-      return NextResponse.json({ error: 'File and role are required' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'File and role are required' }, { status: 400 });
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(await file.arrayBuffer());
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Failed to read file buffer' }, { status: 400 });
+    }
+
     let extractedText = '';
 
-    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      const data = await pdfParse(buffer);
-      extractedText = data.text;
-    } else if (
-      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || 
-      file.name.toLowerCase().endsWith('.docx')
-    ) {
-      const result = await mammoth.extractRawText({ buffer });
-      extractedText = result.value;
-    } else if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
-      extractedText = buffer.toString('utf-8');
-    } else {
-      return NextResponse.json({ error: 'Unsupported file type. Only PDF, DOCX, and TXT are supported.' }, { status: 400 });
+    try {
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        const data = await pdfParse(buffer);
+        extractedText = data.text;
+      } else if (
+        file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || 
+        file.name.toLowerCase().endsWith('.docx')
+      ) {
+        const result = await mammoth.extractRawText({ buffer });
+        extractedText = result.value;
+      } else if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
+        extractedText = buffer.toString('utf-8');
+      } else {
+        return NextResponse.json({ success: false, error: 'Unsupported file type. Only PDF, DOCX, and TXT are supported.' }, { status: 400 });
+      }
+    } catch (e) {
+      return NextResponse.json({ success: false, error: 'Failed to extract text from document' }, { status: 500 });
+    }
+
+    if (!extractedText || extractedText.trim().length < 10) {
+      return NextResponse.json({ success: false, error: 'Document appears to be empty or unreadable' }, { status: 400 });
     }
 
     // Performance Optimization: Trim and clean text to save tokens
@@ -41,25 +55,21 @@ export async function POST(req: NextRequest) {
       .slice(0, 6000);
 
     // Call LLM using our new multi-model Hiring Panel orchestrator
-    const object = await analyzeWithPanel(role, cleanedText);
-
-    return NextResponse.json({ text: cleanedText, analysis: object });
-
-  } catch (error: any) {
-    console.error('Error processing document:', error);
-    
-    // Mask specific provider errors (429, 503, etc.) with user-friendly messages
-    const status = error?.status || 500;
-    
-    if (status === 429 || status === 503 || error.message?.toLowerCase().includes('busy') || error.message?.toLowerCase().includes('fail') || error.message?.toLowerCase().includes('respond')) {
+    try {
+      const object = await analyzeWithPanel(role, cleanedText);
+      return NextResponse.json({ success: true, text: cleanedText, analysis: object });
+    } catch (aiError: any) {
+      console.error('AI Panel Execution Failed:', aiError.message || aiError);
       return NextResponse.json(
-        { error: 'AI analysis is temporarily busy. Retrying...' }, 
+        { success: false, error: aiError.message === "AI analysis temporarily unavailable" ? aiError.message : "AI analysis temporarily unavailable" }, 
         { status: 503 }
       );
     }
 
+  } catch (globalError: any) {
+    console.error('Global Route Error:', globalError);
     return NextResponse.json(
-      { error: 'Analysis took longer than expected. Please retry.' }, 
+      { success: false, error: 'An unexpected error occurred. Please try again.' }, 
       { status: 500 }
     );
   }

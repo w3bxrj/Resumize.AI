@@ -142,10 +142,7 @@ export default function Home() {
       console.error(error);
       setStatus('idle');
       
-      const message = error.message?.includes('busy') 
-        ? "AI systems are currently under heavy load. Please wait a moment and try again." 
-        : (error.message || 'An unexpected error occurred. Please try again.');
-        
+      const message = error.message || 'AI analysis temporarily unavailable. Please try again.';
       alert(message);
     }
   };

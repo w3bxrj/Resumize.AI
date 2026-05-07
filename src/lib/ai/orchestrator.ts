@@ -35,57 +35,70 @@ function extractAndParseJSON(text: string) {
 }
 
 async function analyzeWithGroq(role: string, text: string) {
+  const providerId = "Groq (Llama 3.3)";
   try {
-    console.log("Panel: Groq Technical Specialist starting...");
-    const { text: resultText } = await generateText({
+    console.log(`Panel: ${providerId} starting...`);
+    const { text: resultText, response } = await generateText({
       model: groqProvider(GROQ_MODEL),
       system: getGroqSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
+    
+    console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'groq', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
-    console.error("Panel: Groq failed:", error.message);
+    console.error(`Panel: ${providerId} failed. Error:`, error.message || error);
+    if (error.response) {
+      console.error(`Panel: ${providerId} Response Status:`, error.status);
+    }
     throw error;
   }
 }
 
 async function analyzeWithGPT(role: string, text: string) {
+  const providerId = "OpenRouter (GPT OSS)";
   try {
-    console.log("Panel: GPT OSS Strategic Consultant starting...");
+    console.log(`Panel: ${providerId} starting...`);
     const { text: resultText } = await generateText({
       model: gptModel,
       system: getGPTSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
+    
+    console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'gpt', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
-    console.error("Panel: GPT failed:", error.message);
+    console.error(`Panel: ${providerId} failed. Error:`, error.message || error);
     throw error;
   }
 }
 
 async function analyzeWithTencent(role: string, text: string) {
+  const providerId = "OpenRouter (Tencent)";
   try {
-    console.log("Panel: Tencent Impact Reviewer starting...");
+    console.log(`Panel: ${providerId} starting...`);
     const { text: resultText } = await generateText({
       model: tencentModel,
       system: getTencentSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
+    
+    console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'tencent', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
-    console.error("Panel: Tencent failed:", error.message);
+    console.error(`Panel: ${providerId} failed. Error:`, error.message || error);
     throw error;
   }
 }
 
 function synthesizeCompositeResult(results: { provider: string, data: AnalysisOutput }[]): AnalysisOutput {
+  // Use first available for each section, prioritizing by specialist role
   const findByProvider = (p: string) => results.find(r => r.provider === p)?.data || results[0].data;
 
   const groqData = findByProvider('groq');
@@ -104,7 +117,7 @@ function synthesizeCompositeResult(results: { provider: string, data: AnalysisOu
 }
 
 export async function analyzeWithPanel(role: string, text: string): Promise<AnalysisOutput> {
-  console.log("Hiring Panel: Convening all committee members...");
+  console.log("Hiring Panel: Convening committee members (Parallel)...");
   
   const results = await Promise.allSettled([
     analyzeWithGroq(role, text),
@@ -117,10 +130,14 @@ export async function analyzeWithPanel(role: string, text: string): Promise<Anal
     .map(r => r.value);
 
   if (successfulResults.length === 0) {
-    throw new Error("All members of the AI Hiring Panel failed to respond.");
+    const failures = results
+      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      .map(r => r.reason.message || "Unknown error")
+      .join("; ");
+    console.error("Hiring Panel: All members failed. Reasons:", failures);
+    throw new Error("AI analysis temporarily unavailable");
   }
 
-  console.log(`Hiring Panel: Received ${successfulResults.length} successful analyses. Synthesizing composite result...`);
-  
+  console.log(`Hiring Panel: Synthesis starting with ${successfulResults.length} successful inputs.`);
   return synthesizeCompositeResult(successfulResults);
 }

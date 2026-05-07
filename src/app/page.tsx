@@ -22,6 +22,20 @@ export default function Home() {
 
   const handleGenerate = async () => {
     if (!file || !selectedRole) return;
+
+    // Client-side validation
+    const allowedExtensions = ['pdf', 'docx', 'txt'];
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!extension || !allowedExtensions.includes(extension)) {
+      alert(`Invalid file type. Please upload a ${allowedExtensions.join(', ')} file.`);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File is too large. Please upload a file under 5MB.");
+      return;
+    }
+
     setStatus('analyzing');
     setAnalysis(null);
     setScore(0);
@@ -37,17 +51,18 @@ export default function Home() {
       });
 
       if (!res.ok) {
-        throw new Error('Failed to process document');
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to process document');
       }
 
       const data = await res.json();
       setAnalysis(data.analysis);
       setStatus('complete');
 
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
       setStatus('idle');
-      alert('Failed to process document. Please try again.');
+      alert(error.message || 'An unexpected error occurred. Please try again.');
     }
   };
 
@@ -105,7 +120,7 @@ export default function Home() {
               type="file" 
               ref={fileInputRef} 
               style={{ display: 'none' }} 
-              accept=".pdf,.doc,.docx,.txt"
+              accept=".pdf,.docx,.txt"
               onChange={handleFileChange}
             />
             <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
@@ -129,7 +144,7 @@ export default function Home() {
               {file ? file.name : "Upload your resume"}
             </h3>
             <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-              {file ? 'File ready for analysis' : 'Drag & drop or click to browse (PDF, DOCX)'}
+              {file ? `${(file.size / 1024).toFixed(1)} KB ready for analysis` : 'Drag & drop or click to browse (PDF, DOCX, TXT)'}
             </p>
           </section>
 
@@ -196,7 +211,7 @@ export default function Home() {
                         {analysis.missingSkills.map((skill, index) => (
                           <span 
                             key={skill} 
-                            className="animate-fade-in-up" 
+                            className="skill-pill animate-fade-in-up" 
                             style={{ 
                               background: 'rgba(59, 130, 246, 0.15)', 
                               color: '#93c5fd', 
@@ -204,7 +219,8 @@ export default function Home() {
                               padding: '6px 14px', 
                               borderRadius: '16px', 
                               fontSize: '0.875rem',
-                              animationDelay: `${index * 0.1}s`
+                              animationDelay: `${index * 0.1}s`,
+                              cursor: 'default'
                             }}
                           >
                             {skill}

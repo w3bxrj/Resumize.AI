@@ -74,9 +74,9 @@ body {
               linear-gradient(to right, #60a5fa, #c084fc) border-box;
   border: 1px solid transparent;
   color: #fff;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(192, 132, 252, 0.25);
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 12px 24px rgba(192, 132, 252, 0.3);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
 }
 
 .upload-zone {
@@ -208,3 +208,32 @@ body {
 .animate-pulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* Skill Pills & Micro-interactions */
+.skill-pill {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-pill:hover {
+  transform: translateY(-2px) scale(1.05);
+  filter: brightness(1.1);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+}
+
+/* Responsive Scaling */
+@media (max-width: 768px) {
+  .container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  h1 {
+    font-size: 2.25rem !important;
+  }
+  .upload-zone {
+    padding: 32px !important;
+  }
+  header {
+    margin-bottom: 32px !important;
+  }
+}
+

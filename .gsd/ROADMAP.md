@@ -55,3 +55,8 @@
 **Status**: ✅ Complete
 **Objective**: Fix Gemini model identifiers, secure environment variables, and ensure graceful failover between providers with polished error masking.
 **Requirements**: REQ-07
+
+### Phase 10: Robust Multi-Provider AI Repair
+**Status**: ⬜ Not Started
+**Objective**: Implement a branched provider architecture that handles native structured outputs for Gemini and manual text-to-JSON parsing for Groq.
+**Requirements**: REQ-07

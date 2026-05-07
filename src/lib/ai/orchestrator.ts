@@ -1,8 +1,8 @@
 import { generateText } from 'ai';
-import { groqProvider, gptModel, tencentModel } from './providers';
+import { groqProvider } from './providers';
+import { gptModel, tencentModel } from './openrouter';
 import { getGroqSystemPrompt, getGPTSystemPrompt, getTencentSystemPrompt, getUserPrompt } from './prompts';
 import { analysisSchema, type AnalysisOutput } from '../schema';
-import { scoreAnalysis } from './scoreAnalysis';
 
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
 
@@ -92,15 +92,14 @@ function synthesizeCompositeResult(results: { provider: string, data: AnalysisOu
   const gptData = findByProvider('gpt');
   const tencentData = findByProvider('tencent');
 
-  // Multi-model synthesis: Pick best sections from specialists
   return {
     fit_score: Math.round(results.reduce((acc, r) => acc + r.data.fit_score, 0) / results.length),
-    verdict: gptData.verdict, // Strategic verdict from GPT OSS
-    strengths: tencentData.strengths, // Readability/Communication from Tencent
-    missing_skills: groqData.missing_skills, // Technical gaps from Groq
-    rewrite_suggestions: groqData.rewrite_suggestions, // Metric rewrites from Groq
-    transferable_skills: tencentData.transferable_skills, // Soft skills from Tencent
-    transitional_roadmap: gptData.transitional_roadmap, // Strategy from GPT OSS
+    verdict: gptData.verdict,
+    strengths: tencentData.strengths,
+    missing_skills: groqData.missing_skills,
+    rewrite_suggestions: groqData.rewrite_suggestions,
+    transferable_skills: tencentData.transferable_skills,
+    transitional_roadmap: gptData.transitional_roadmap,
   };
 }
 

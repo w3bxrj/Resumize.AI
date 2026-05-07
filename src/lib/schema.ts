@@ -1,10 +1,14 @@
-export interface AnalysisOutput {
-  fitScore: number;
-  missingSkills: string[];
-  tailoredImprovements: string[];
-  bulletRewrites: Array<{
-    original: string;
-    suggested: string;
-    reasoning: string;
-  }>;
-}
+import { z } from 'zod';
+
+export const analysisSchema = z.object({
+  fitScore: z.number().min(0).max(100).describe('A score from 0 to 100 indicating how well the resume matches the target role.'),
+  missingSkills: z.array(z.string()).describe('A list of important skills or keywords missing from the resume for this role.'),
+  tailoredImprovements: z.array(z.string()).describe('A list of actionable improvements the user should make to their resume.'),
+  bulletRewrites: z.array(z.object({
+    original: z.string().describe('An original bullet point from the resume that is weak.'),
+    suggested: z.string().describe('A stronger, metric-driven rewrite of the original bullet.'),
+    reasoning: z.string().describe('Brief explanation of why the new bullet is better.')
+  })).describe('A list of 2-3 bullet point rewrites.')
+});
+
+export type AnalysisOutput = z.infer<typeof analysisSchema>;

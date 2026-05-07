@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import { AnalysisOutput } from '@/lib/schema';
 
 const roles = ['Software Engineer', 'Product Manager', 'Data Scientist', 'UX Designer'];
 
@@ -9,6 +10,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete'>('idle');
+  const [analysis, setAnalysis] = useState<AnalysisOutput | null>(null);
   const [score, setScore] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -21,10 +23,13 @@ export default function Home() {
   const handleGenerate = async () => {
     if (!file || !selectedRole) return;
     setStatus('analyzing');
+    setAnalysis(null);
+    setScore(0);
     
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('role', selectedRole);
       
       const res = await fetch('/api/extract', {
         method: 'POST',
@@ -32,17 +37,12 @@ export default function Home() {
       });
 
       if (!res.ok) {
-        throw new Error('Failed to extract text');
+        throw new Error('Failed to process document');
       }
 
       const data = await res.json();
-      console.log('Extracted Text length:', data.text?.length);
-      console.log('Extracted Text preview:', data.text?.substring(0, 200));
-      
-      // Simulate the AI processing time for the demo
-      setTimeout(() => {
-        setStatus('complete');
-      }, 2000);
+      setAnalysis(data.analysis);
+      setStatus('complete');
 
     } catch (error) {
       console.error(error);
@@ -53,9 +53,9 @@ export default function Home() {
 
   // Score count-up animation
   useEffect(() => {
-    if (status === 'complete') {
+    if (status === 'complete' && analysis) {
       let current = 0;
-      const target = 85;
+      const target = analysis.fitScore;
       const interval = setInterval(() => {
         current += 1;
         setScore(current);
@@ -63,7 +63,7 @@ export default function Home() {
       }, 20);
       return () => clearInterval(interval);
     }
-  }, [status]);
+  }, [status, analysis]);
 
   return (
     <>
@@ -133,7 +133,7 @@ export default function Home() {
             </p>
           </section>
 
-          {/* Role Selection (Progressively Disclosed) */}
+          {/* Role Selection */}
           <section className="glass-panel" style={{ opacity: file ? 1 : 0.5, pointerEvents: file ? 'auto' : 'none', transition: 'all 0.3s ease' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>Select Target Role</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '12px' }}>
@@ -160,11 +160,11 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Results Panel (Progressive Disclosure) */}
+          {/* Results Panel */}
           {status !== 'idle' && (
             <section className="glass-panel animate-fade-in-up" style={{ marginTop: '32px', borderLeft: '4px solid var(--accent-color)' }}>
               
-              {status === 'analyzing' ? (
+              {status === 'analyzing' || !analysis ? (
                 // Shimmering Loading State
                 <div>
                   <h2 style={{ fontSize: '1.5rem', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -187,13 +187,13 @@ export default function Home() {
                   
                   <div style={{ display: 'flex', gap: '24px', marginBottom: '32px' }}>
                     <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '3.5rem', fontWeight: 800, color: 'var(--accent-color)', lineHeight: 1 }}>{score}</div>
+                      <div style={{ fontSize: '3.5rem', fontWeight: 800, color: 'var(--accent-color)', lineHeight: 1 }}>{score}%</div>
                       <div style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>Fit Score</div>
                     </div>
                     <div style={{ flex: 2, background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '12px' }}>
                       <h4 style={{ marginBottom: '12px' }}>Missing Skills</h4>
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {['Docker', 'GraphQL', 'CI/CD'].map((skill, index) => (
+                        {analysis.missingSkills.map((skill, index) => (
                           <span 
                             key={skill} 
                             className="animate-fade-in-up" 
@@ -214,14 +214,32 @@ export default function Home() {
                     </div>
                   </div>
 
+                  <div style={{ marginBottom: '32px' }}>
+                    <h4 style={{ marginBottom: '12px' }}>Key Improvements</h4>
+                    <ul style={{ color: 'var(--text-secondary)', paddingLeft: '20px' }}>
+                      {analysis.tailoredImprovements.map((imp, idx) => (
+                        <li key={idx} style={{ marginBottom: '8px' }}>{imp}</li>
+                      ))}
+                    </ul>
+                  </div>
+
                   <div>
                     <h4 style={{ marginBottom: '16px' }}>Suggested Bullet Rewrites</h4>
-                    <div style={{ background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '8px', marginBottom: '16px', borderLeft: '2px solid #86efac' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '8px' }}>Original</div>
-                      <p style={{ marginBottom: '16px', textDecoration: 'line-through', opacity: 0.7 }}>Helped build the new API using Node.js.</p>
-                      <div style={{ color: '#86efac', fontSize: '0.875rem', marginBottom: '8px', fontWeight: 600 }}>Suggested</div>
-                      <p style={{ fontSize: '1.05rem' }}>Architected and deployed a scalable REST API using Node.js, reducing query latency by 40%.</p>
-                    </div>
+                    {analysis.bulletRewrites.map((rewrite, idx) => (
+                      <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '8px', marginBottom: '16px', borderLeft: '2px solid #86efac' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '8px' }}>Original</div>
+                        <p style={{ marginBottom: '16px', textDecoration: 'line-through', opacity: 0.7 }}>{rewrite.original}</p>
+                        <div style={{ color: '#86efac', fontSize: '0.875rem', marginBottom: '8px', fontWeight: 600 }}>Suggested</div>
+                        <p style={{ fontSize: '1.05rem', marginBottom: '8px' }}>{rewrite.suggested}</p>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>Reason: {rewrite.reasoning}</div>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <div style={{ marginTop: '32px', textAlign: 'center' }}>
+                    <button className="btn-primary" style={{ background: 'transparent', border: '1px solid var(--accent-color)' }} onClick={() => setStatus('idle')}>
+                      Analyze Another Resume
+                    </button>
                   </div>
                 </div>
               )}

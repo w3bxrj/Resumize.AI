@@ -65,3 +65,8 @@
 **Status**: ✅ Complete
 **Objective**: Transition from a fallback-based AI system to a parallel "AI Hiring Panel" where multiple models independently analyze resumes and an orchestrator synthesizes the strongest insights into a composite result.
 **Requirements**: REQ-07, REQ-08 [NEW]
+
+### Phase 12: Unified OpenRouter Integration
+**Status**: ⬜ Not Started
+**Objective**: Streamline the multi-provider architecture by unifying OpenAI and Tencent models under a single OpenRouter configuration.
+**Requirements**: REQ-08

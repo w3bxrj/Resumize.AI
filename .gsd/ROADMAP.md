@@ -50,3 +50,8 @@
 **Status**: ✅ Complete
 **Objective**: Eliminate provider-level failures by implementing a multi-provider architecture using Groq as a fallback for Gemini.
 **Requirements**: REQ-07
+
+### Phase 9: AI Reliability & Configuration Hotfix
+**Status**: ⬜ Not Started
+**Objective**: Fix Gemini model identifiers, secure environment variables, and ensure graceful failover between providers with polished error masking.
+**Requirements**: REQ-07

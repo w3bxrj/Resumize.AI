@@ -75,3 +75,18 @@
 **Status**: ✅ Complete
 **Objective**: Completely eliminate Gemini dependency and legacy orchestration code to standardize on the modern OpenRouter + Groq Hiring Panel architecture.
 **Requirements**: REQ-08
+
+### Phase 14: Career Intelligence Engine (Scoring & Pipeline)
+**Status**: ⬜ Not Started
+**Objective**: Redesign the scoring logic and extraction pipeline to provide credible, multi-dimensional analysis instead of generic feedback.
+**Requirements**: REQ-09 [NEW]
+
+### Phase 15: Recruiter-Grade AI Reasoning
+**Status**: ⬜ Not Started
+**Objective**: Implement evidence-aware prompts and anti-hallucination logic to ensure feedback is concise, metric-driven, and non-repetitive.
+**Requirements**: REQ-10 [NEW]
+
+### Phase 16: Advanced Intelligence Dashboard
+**Status**: ⬜ Not Started
+**Objective**: Overhaul the results UI with Radar Charts, score breakdowns, and expandable reasoning panels to improve credibility.
+**Requirements**: REQ-11 [NEW]

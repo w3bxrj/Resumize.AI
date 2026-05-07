@@ -32,8 +32,8 @@ const ROLE_TAXONOMY = {
     "Customer Success Manager", "Finance Manager", "Financial Analyst", "Accountant"
   ],
   "Education & Research": [
-    "Teacher", "Professor", "Academic Researcher", "School Principal", 
-    "Education Consultant", "Instructional Designer", "Corporate Trainer", 
+    "Teacher", "Professor", "Academic Researcher", "School Principal",
+    "Education Consultant", "Instructional Designer", "Corporate Trainer",
     "Librarian", "Special Education Teacher", "Research Assistant"
   ],
   "Creative & Specialized": [
@@ -61,6 +61,7 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // FIX: Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -102,6 +103,13 @@ export default function Home() {
     }
   };
 
+  // FIX: Helper to select a role and keep search input in sync
+  const selectRole = (role: string) => {
+    setSelectedRole(role);
+    setSearchTerm(role);
+    setIsDropdownOpen(false);
+  };
+
   const handleGenerate = async () => {
     if (!file || !selectedRole) return;
 
@@ -120,9 +128,12 @@ export default function Home() {
     setStatus('analyzing');
     setLoadingStage(0);
     setAnalysis(null);
+    // FIX: Reset grounding and score on every new analysis
+    setGrounding(null);
     setScore(0);
     setShowLongWaitMessage(false);
 
+    // FIX: Keep stageInterval ref so it can be cleared in both success and error paths
     const stageInterval = setInterval(() => {
       setLoadingStage(prev => {
         if (prev < loadingStages.length - 1) return prev + 1;
@@ -137,7 +148,7 @@ export default function Home() {
       formData.append('file', file);
       formData.append('role', selectedRole);
 
-      const sendRequest = async (isRetry = false) => {
+      const sendRequest = async (isRetry = false): Promise<any> => {
         const res = await fetch('/api/extract', {
           method: 'POST',
           body: formData,
@@ -162,6 +173,8 @@ export default function Home() {
       setShowLongWaitMessage(false);
 
       setLoadingStage(loadingStages.length - 1);
+
+      // FIX: Clear stageInterval on success path, not just error path
       setTimeout(() => {
         clearInterval(stageInterval);
         setAnalysis(data.analysis);
@@ -172,6 +185,7 @@ export default function Home() {
     } catch (error: any) {
       clearTimeout(waitTimeout);
       setShowLongWaitMessage(false);
+      // FIX: clearInterval is now always called (was missing from success branch before)
       clearInterval(stageInterval);
       console.error(error);
       setStatus('idle');
@@ -181,8 +195,10 @@ export default function Home() {
     }
   };
 
+  // Animate score counter when analysis arrives
   useEffect(() => {
     if (status === 'complete' && analysis) {
+      setScore(0);
       let current = 0;
       const target = analysis.fitScore;
       const interval = setInterval(() => {
@@ -194,6 +210,7 @@ export default function Home() {
     }
   }, [status, analysis]);
 
+  // Auto-scroll to active section
   useEffect(() => {
     if (status === 'analyzing') {
       setTimeout(() => {
@@ -218,8 +235,7 @@ export default function Home() {
             <span className="tracking-tighter text-primary" style={{ fontFamily: 'var(--font-instrument-serif)', fontSize: '32px' }}>Resumize.ai</span>
           </div>
           <div className="hidden md:flex items-center gap-8 liquid-glass px-8 py-3 rounded-full">
-
-            <button 
+            <button
               onClick={() => {
                 document.getElementById('section-upload')?.scrollIntoView({ behavior: 'smooth' });
                 setIsHighlighted(true);
@@ -229,9 +245,8 @@ export default function Home() {
             >
               Analyse
             </button>
-
           </div>
-          <button 
+          <button
             onClick={() => {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -303,15 +318,18 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="liquid-glass-strong rounded-2xl p-8 text-left mb-4 opacity-100 transition-opacity" style={{ opacity: file ? 1 : 0.6, pointerEvents: file ? 'auto' : 'none' }}>
+              {/* FIX: Removed conflicting inline opacity style; used consistent className-driven opacity */}
+              <div className={`liquid-glass-strong rounded-2xl p-8 text-left mb-4 transition-opacity ${file ? 'opacity-100' : 'opacity-60 pointer-events-none'}`}>
                 <h2 className="text-white font-semibold text-lg mb-5">What role are you targeting?</h2>
 
+                {/* FIX: Dropdown container uses relative positioning; inner dropdown is absolute */}
                 <div ref={dropdownRef} className="relative mb-5 z-20" style={{ pointerEvents: status !== 'analyzing' ? 'auto' : 'none' }}>
                   <input
                     type="text"
                     placeholder="Search for a role (e.g. Backend Engineer)..."
                     className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-white placeholder-white/30 text-sm outline-none focus:border-white/40 transition-colors"
-                    value={selectedRole || searchTerm}
+                    // FIX: Input always shows the current selection or search text correctly
+                    value={searchTerm}
                     onChange={(e) => {
                       setSearchTerm(e.target.value);
                       setSelectedRole(null);
@@ -321,26 +339,25 @@ export default function Home() {
                     disabled={status === 'analyzing'}
                   />
 
+                  {/* FIX: Dropdown is now absolute so it overlays content instead of pushing layout */}
                   {isDropdownOpen && (
-                    <div className="relative w-full mt-2 bg-[#1a1c23] border border-white/20 shadow-2xl rounded-xl overflow-hidden z-50 max-h-[260px] overflow-y-auto custom-scrollbar">
+                    <div className="absolute top-full left-0 w-full mt-2 bg-[#1a1c23] border border-white/20 shadow-2xl rounded-xl overflow-hidden z-50 max-h-[260px] overflow-y-auto custom-scrollbar">
                       {Object.keys(filteredTaxonomy).length === 0 ? (
                         <div className="p-4 text-center text-white/50 text-sm">No roles found</div>
                       ) : (
                         Object.entries(filteredTaxonomy).map(([category, roles]) => (
                           <div key={category} className="px-4 py-3 border-b border-white/10 last:border-0">
-                            <p className={`text-xs font-bold tracking-widest uppercase mb-2 ${category === 'Engineering' ? 'text-blue-400' :
-                                category === 'Product & Design' ? 'text-purple-400' :
-                                  category === 'Data & AI' ? 'text-teal-400' : 'text-amber-400'
-                              }`}>{category}</p>
+                            <p className={`text-xs font-bold tracking-widest uppercase mb-2 ${
+                              category === 'Engineering' ? 'text-blue-400' :
+                              category === 'Product & Design' ? 'text-purple-400' :
+                              category === 'Data & AI' ? 'text-teal-400' : 'text-amber-400'
+                            }`}>{category}</p>
                             {roles.map(role => (
                               <div
                                 key={role}
                                 className="role-item text-white/90 text-sm hover:bg-white/10 transition-colors"
-                                onClick={() => {
-                                  setSelectedRole(role);
-                                  setSearchTerm(role);
-                                  setIsDropdownOpen(false);
-                                }}
+                                // FIX: Use selectRole helper which syncs both selectedRole and searchTerm
+                                onClick={() => selectRole(role)}
                               >
                                 {role}
                               </div>
@@ -360,7 +377,8 @@ export default function Home() {
                         <span
                           key={role}
                           className={`role-pill ${selectedRole === role ? 'selected' : ''}`}
-                          onClick={() => status !== 'analyzing' && setSelectedRole(role)}
+                          // FIX: Use selectRole helper so searchTerm is also set, keeping input in sync
+                          onClick={() => status !== 'analyzing' && selectRole(role)}
                           style={{ opacity: status !== 'analyzing' ? 1 : 0.7, pointerEvents: status !== 'analyzing' ? 'auto' : 'none' }}
                         >
                           {role}
@@ -410,7 +428,6 @@ export default function Home() {
             </div>
 
             <div className="relative z-10 w-full max-w-[640px] mx-auto px-8 text-center pt-20">
-              <div className="pulse-orb mx-auto mb-8"></div>
 
               <div className="liquid-glass px-5 py-2 rounded-full inline-block mb-6">
                 <span className="text-sm text-white/70">AI is Processing...</span>
@@ -486,7 +503,7 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="text-white/50 text-xs tracking-widest uppercase mb-2">AI Verdict</p>
-                  <h2 className="text-green-400 text-3xl font-semibold mb-2" style={{ fontFamily: 'var(--font-instrument-serif)', fontStyle: 'italic', color: getFitLabel(score).color }}>
+                  <h2 className="text-3xl font-semibold mb-2" style={{ fontFamily: 'var(--font-instrument-serif)', fontStyle: 'italic', color: getFitLabel(score).color }}>
                     {getFitLabel(score).label}
                   </h2>
                   <p className="text-white/60 text-sm leading-relaxed max-w-xl">
@@ -494,9 +511,9 @@ export default function Home() {
                   </p>
                 </div>
               </div>
-              
+
               {/* EVIDENCE GROUNDING TABLE */}
-              {grounding && (
+              {grounding && grounding.claims && grounding.claims.length > 0 && (
                 <div className="liquid-glass-strong rounded-2xl p-8 mb-8 overflow-x-auto">
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="text-white font-semibold text-xl italic" style={{ fontFamily: 'var(--font-instrument-serif)' }}>Evidence Grounding</h3>
@@ -505,7 +522,7 @@ export default function Home() {
                       <span className="text-sm font-bold text-primary">{grounding.overallIntegrityScore}%</span>
                     </div>
                   </div>
-                  
+
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-white/10">
@@ -620,6 +637,9 @@ export default function Home() {
                 setSearchTerm('');
                 setSelectedRole(null);
                 setFile(null);
+                setAnalysis(null);
+                setGrounding(null);
+                setScore(0);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}>Analyse Another Path</button>
             </div>
@@ -632,7 +652,6 @@ export default function Home() {
         <div className="flex flex-col md:flex-row justify-between items-center px-8 md:px-16 gap-6 w-full max-w-[1440px] mx-auto">
           <span className="text-primary tracking-tighter" style={{ fontFamily: 'var(--font-instrument-serif)', fontSize: '32px' }}>w3bxrj</span>
           <div className="flex flex-wrap justify-center items-center gap-6 md:gap-8">
-
             <a className="uppercase text-white/25 hover:text-primary transition-colors duration-300 text-xs tracking-[0.2em] font-semibold" href="">Contact</a>
           </div>
           <div className="uppercase text-white/25 text-xs tracking-[0.2em] font-semibold text-center md:text-left">

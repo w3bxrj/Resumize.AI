@@ -28,12 +28,12 @@ Return ONLY the JSON object. No markdown blocks, no preamble.
 function extractAndParseJSON(text: string) {
   try {
     return JSON.parse(text);
-  } catch (e) {
+  } catch {
     const match = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/```\s*([\s\S]*?)\s*```/);
     if (match && match[1]) {
       try {
         return JSON.parse(match[1]);
-      } catch (innerE) {
+      } catch {
         throw new Error('Failed to parse extracted JSON block');
       }
     }
@@ -42,7 +42,7 @@ function extractAndParseJSON(text: string) {
     if (start !== -1 && end !== -1 && end > start) {
       try {
         return JSON.parse(text.slice(start, end + 1));
-      } catch (innerE) {
+      } catch {
         throw new Error('Failed to parse brace-extracted JSON');
       }
     }
@@ -60,7 +60,7 @@ async function analyzeWithGroq(role: string, text: string) {
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
-    
+
     console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'groq', data: analysisSchema.parse(parsed) };
@@ -80,7 +80,7 @@ async function analyzeWithGPT(role: string, text: string) {
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
-    
+
     console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'gpt', data: analysisSchema.parse(parsed) };
@@ -100,7 +100,7 @@ async function analyzeWithTencent(role: string, text: string) {
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
-    
+
     console.log(`Panel: ${providerId} response received.`);
     const parsed = extractAndParseJSON(resultText);
     return { provider: 'tencent', data: analysisSchema.parse(parsed) };
@@ -110,51 +110,68 @@ async function analyzeWithTencent(role: string, text: string) {
   }
 }
 
-function synthesizeCompositeResult(results: { provider: string, data: AnalysisOutput }[]): AnalysisOutput {
-  const findByProvider = (p: string) => results.find(r => r.provider === p)?.data || results[0].data;
+/**
+ * FIX: Defensive synthesis — gracefully handles 1, 2, or 3 successful providers.
+ * Each field falls back through the available results rather than crashing on a
+ * missing provider.
+ */
+function synthesizeCompositeResult(results: { provider: string; data: AnalysisOutput }[]): AnalysisOutput {
+  // FIX: Safe lookup — falls back through all results, never assumes a specific provider exists
+  const byProvider = (id: string): AnalysisOutput | undefined =>
+    results.find(r => r.provider === id)?.data;
 
-  const groqData = findByProvider('groq');
-  const gptData = findByProvider('gpt');
-  const tencentData = findByProvider('tencent');
+  const groqData = byProvider('groq');
+  const gptData = byProvider('gpt');
+  const tencentData = byProvider('tencent');
 
-  // Multi-model synthesis
+  // Prefer each provider's specialty; fall back to any available result
+  const fallback = results[0].data;
+
   return {
+    // fitScore: average across all successful providers
     fitScore: Math.round(results.reduce((acc, r) => acc + r.data.fitScore, 0) / results.length),
-    missingSkills: groqData.missingSkills,
-    tailoredImprovements: gptData.tailoredImprovements,
-    bulletRewrites: groqData.bulletRewrites,
-    transferableSkills: tencentData.transferableSkills,
-    transitionalRoles: gptData.transitionalRoles,
-    verdict: gptData.verdict,
-    overallIntegrityScore: gptData.overallIntegrityScore,
-    groundingClaims: gptData.groundingClaims,
+    // missingSkills: Groq's technical specialty; fall back to any
+    missingSkills: (groqData ?? gptData ?? tencentData ?? fallback).missingSkills,
+    // tailoredImprovements: GPT's strategic specialty; fall back to any
+    tailoredImprovements: (gptData ?? groqData ?? tencentData ?? fallback).tailoredImprovements,
+    // bulletRewrites: Groq's technical specialty; fall back to any
+    bulletRewrites: (groqData ?? gptData ?? tencentData ?? fallback).bulletRewrites,
+    // transferableSkills: Tencent's communication specialty; fall back to any
+    transferableSkills: (tencentData ?? groqData ?? gptData ?? fallback).transferableSkills,
+    // transitionalRoles: GPT's career strategy specialty; fall back to any
+    transitionalRoles: (gptData ?? groqData ?? tencentData ?? fallback).transitionalRoles,
+    // verdict: GPT's nuanced summary; fall back to any
+    verdict: (gptData ?? groqData ?? tencentData ?? fallback).verdict,
+    // integrity: GPT's grounding; fall back to any
+    overallIntegrityScore: (gptData ?? groqData ?? tencentData ?? fallback).overallIntegrityScore,
+    groundingClaims: (gptData ?? groqData ?? tencentData ?? fallback).groundingClaims,
   };
 }
 
 export async function analyzeWithPanel(role: string, text: string): Promise<AnalysisOutput> {
   console.log("Hiring Panel: Convening committee members (Parallel)...");
-  
+
   const results = await Promise.allSettled([
     analyzeWithGroq(role, text),
     analyzeWithGPT(role, text),
-    analyzeWithTencent(role, text)
+    analyzeWithTencent(role, text),
   ]);
 
   const successfulResults = results
-    .filter((r): r is PromiseFulfilledResult<{ provider: string, data: AnalysisOutput }> => r.status === 'fulfilled')
+    .filter((r): r is PromiseFulfilledResult<{ provider: string; data: AnalysisOutput }> => r.status === 'fulfilled')
     .map(r => r.value);
 
   if (successfulResults.length === 0) {
     const failures = results
       .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-      .map(r => r.reason.message || "Unknown error")
+      .map(r => r.reason?.message || "Unknown error")
       .join("; ");
     console.error("Hiring Panel: All members failed. Reasons:", failures);
     throw new Error("AI analysis temporarily unavailable");
   }
 
   console.log(`Hiring Panel: Synthesis starting with ${successfulResults.length} successful inputs.`);
-  
+
   const final = synthesizeCompositeResult(successfulResults);
   return analysisSchema.parse(final);
 }

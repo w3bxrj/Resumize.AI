@@ -13,7 +13,8 @@ export const analysisSchema = z.object({
   transitionalRoles: z.array(z.object({
     role: z.string().describe('An adjacent or intermediate role that fits the candidate profile.'),
     reasoning: z.string().describe('Why this role is a good transition for the candidate.')
-  })).describe('2-3 suggested transitional or adjacent roles.')
+  })).describe('2-3 suggested transitional or adjacent roles.'),
+  verdict: z.string().describe('A summary statement of the overall candidate potential.')
 });
 
 export type AnalysisOutput = z.infer<typeof analysisSchema>;

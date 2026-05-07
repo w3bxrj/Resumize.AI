@@ -6,6 +6,20 @@ import { analysisSchema, type AnalysisOutput } from '../schema';
 
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
 
+const JSON_INSTRUCTIONS = `
+IMPORTANT: Your response must be a single, valid JSON object following this structure:
+{
+  "fitScore": number,
+  "missingSkills": string[],
+  "tailoredImprovements": string[],
+  "bulletRewrites": [{"original": string, "suggested": string, "reasoning": string}],
+  "transferableSkills": string[],
+  "transitionalRoles": [{"role": string, "reasoning": string}],
+  "verdict": string
+}
+Return ONLY the JSON object. No markdown blocks, no preamble.
+`;
+
 /**
  * Extracts and parses JSON from a string, handling markdown blocks.
  */
@@ -38,9 +52,9 @@ async function analyzeWithGroq(role: string, text: string) {
   const providerId = "Groq (Llama 3.3)";
   try {
     console.log(`Panel: ${providerId} starting...`);
-    const { text: resultText, response } = await generateText({
+    const { text: resultText } = await generateText({
       model: groqProvider(GROQ_MODEL),
-      system: getGroqSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
+      system: getGroqSystemPrompt(role) + JSON_INSTRUCTIONS,
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
@@ -50,9 +64,6 @@ async function analyzeWithGroq(role: string, text: string) {
     return { provider: 'groq', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
     console.error(`Panel: ${providerId} failed. Error:`, error.message || error);
-    if (error.response) {
-      console.error(`Panel: ${providerId} Response Status:`, error.status);
-    }
     throw error;
   }
 }
@@ -63,7 +74,7 @@ async function analyzeWithGPT(role: string, text: string) {
     console.log(`Panel: ${providerId} starting...`);
     const { text: resultText } = await generateText({
       model: gptModel,
-      system: getGPTSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
+      system: getGPTSystemPrompt(role) + JSON_INSTRUCTIONS,
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
@@ -83,7 +94,7 @@ async function analyzeWithTencent(role: string, text: string) {
     console.log(`Panel: ${providerId} starting...`);
     const { text: resultText } = await generateText({
       model: tencentModel,
-      system: getTencentSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
+      system: getTencentSystemPrompt(role) + JSON_INSTRUCTIONS,
       prompt: getUserPrompt(text),
       abortSignal: AbortSignal.timeout(45000),
     });
@@ -98,21 +109,21 @@ async function analyzeWithTencent(role: string, text: string) {
 }
 
 function synthesizeCompositeResult(results: { provider: string, data: AnalysisOutput }[]): AnalysisOutput {
-  // Use first available for each section, prioritizing by specialist role
   const findByProvider = (p: string) => results.find(r => r.provider === p)?.data || results[0].data;
 
   const groqData = findByProvider('groq');
   const gptData = findByProvider('gpt');
   const tencentData = findByProvider('tencent');
 
+  // Multi-model synthesis
   return {
-    fit_score: Math.round(results.reduce((acc, r) => acc + r.data.fit_score, 0) / results.length),
+    fitScore: Math.round(results.reduce((acc, r) => acc + r.data.fitScore, 0) / results.length),
+    missingSkills: groqData.missingSkills,
+    tailoredImprovements: gptData.tailoredImprovements,
+    bulletRewrites: groqData.bulletRewrites,
+    transferableSkills: tencentData.transferableSkills,
+    transitionalRoles: gptData.transitionalRoles,
     verdict: gptData.verdict,
-    strengths: tencentData.strengths,
-    missing_skills: groqData.missing_skills,
-    rewrite_suggestions: groqData.rewrite_suggestions,
-    transferable_skills: tencentData.transferable_skills,
-    transitional_roadmap: gptData.transitional_roadmap,
   };
 }
 
@@ -139,5 +150,7 @@ export async function analyzeWithPanel(role: string, text: string): Promise<Anal
   }
 
   console.log(`Hiring Panel: Synthesis starting with ${successfulResults.length} successful inputs.`);
-  return synthesizeCompositeResult(successfulResults);
+  
+  const final = synthesizeCompositeResult(successfulResults);
+  return analysisSchema.parse(final);
 }

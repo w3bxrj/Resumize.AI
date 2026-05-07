@@ -40,3 +40,8 @@
 **Status**: ✅ Complete
 **Objective**: Upgrade the role selector to a searchable, categorized system and enhance AI perception with a pulsing orb and transitional career path analysis.
 **Requirements**: REQ-06
+
+### Phase 7: LLM Reliability & Fallback Stability
+**Status**: ⬜ Not Started
+**Objective**: Implement model fallback hierarchy, exponential backoff retries, and production-grade error handling to ensure 99.9% analysis uptime.
+**Requirements**: REQ-07

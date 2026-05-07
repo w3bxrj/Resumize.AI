@@ -29,6 +29,7 @@ export default function Home() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete'>('idle');
   const [loadingStage, setLoadingStage] = useState(0);
+  const [showLongWaitMessage, setShowLongWaitMessage] = useState(false);
   const [analysis, setAnalysis] = useState<AnalysisOutput | null>(null);
   const [score, setScore] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -83,6 +84,7 @@ export default function Home() {
     setLoadingStage(0);
     setAnalysis(null);
     setScore(0);
+    setShowLongWaitMessage(false);
     
     // Start loading stage simulation
     const stageInterval = setInterval(() => {
@@ -92,22 +94,36 @@ export default function Home() {
       });
     }, 1500);
 
+    const waitTimeout = setTimeout(() => setShowLongWaitMessage(true), 10000);
+
     try {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('role', selectedRole);
       
-      const res = await fetch('/api/extract', {
-        method: 'POST',
-        body: formData,
-      });
+      const sendRequest = async (isRetry = false) => {
+        const res = await fetch('/api/extract', {
+          method: 'POST',
+          body: formData,
+        });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to process document');
-      }
+        if (res.status === 503 && !isRetry) {
+          console.log("Client: AI is busy, retrying in 2s...");
+          await new Promise(r => setTimeout(r, 2000));
+          return sendRequest(true);
+        }
 
-      const data = await res.json();
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to process document');
+        }
+
+        return res.json();
+      };
+
+      const data = await sendRequest();
+      clearTimeout(waitTimeout);
+      setShowLongWaitMessage(false);
       
       // Ensure the "Finalizing" stage is seen
       setLoadingStage(loadingStages.length - 1);
@@ -118,10 +134,17 @@ export default function Home() {
       }, 800);
 
     } catch (error: any) {
+      clearTimeout(waitTimeout);
+      setShowLongWaitMessage(false);
       clearInterval(stageInterval);
       console.error(error);
       setStatus('idle');
-      alert(error.message || 'An unexpected error occurred. Please try again.');
+      
+      const message = error.message?.includes('busy') 
+        ? "AI systems are currently under heavy load. Please wait a moment and try again." 
+        : (error.message || 'An unexpected error occurred. Please try again.');
+        
+      alert(message);
     }
   };
 
@@ -356,6 +379,14 @@ export default function Home() {
                       </div>
                     ))}
                   </div>
+                  {showLongWaitMessage && (
+                    <div className="animate-fade-in" style={{ marginTop: '32px', color: 'var(--accent-color)', fontSize: '0.875rem', background: 'rgba(59, 130, 246, 0.05)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)', display: 'inline-block' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div className="animate-spin" style={{ width: '12px', height: '12px', border: '2px solid transparent', borderTopColor: 'currentColor', borderRadius: '50%' }}></div>
+                        AI analysis taking longer than expected... Switching to backup systems.
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 // Actual Results State
@@ -441,9 +472,28 @@ export default function Home() {
                     </div>
                   </div>
                   
+                  <div className="animate-fade-in-up" style={{ animationDelay: '0.6s' }}>
+                    <h4 style={{ marginBottom: '20px', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-color)" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                      AI Suggested Career Paths
+                    </h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                      {analysis.transitionalRoles.map((trans, idx) => (
+                        <div key={idx} style={{ background: 'rgba(59, 130, 246, 0.05)', padding: '20px', borderRadius: '16px', border: '1px solid rgba(59, 130, 246, 0.1)', transition: 'all 0.3s' }} className="skill-pill">
+                           <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px', fontSize: '1rem' }}>{trans.role}</div>
+                           <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{trans.reasoning}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  
                   <div style={{ marginTop: '16px', textAlign: 'center' }}>
-                    <button className="btn-primary" style={{ background: 'transparent', border: '1px solid var(--accent-color)', padding: '12px 32px' }} onClick={() => setStatus('idle')}>
-                      Analyze Another Resume
+                    <button className="btn-primary" style={{ background: 'transparent', border: '1px solid var(--accent-color)', padding: '12px 32px' }} onClick={() => {
+                      setStatus('idle');
+                      setSearchTerm('');
+                      setSelectedRole(null);
+                    }}>
+                      Analyze Another Path
                     </button>
                   </div>
                 </div>

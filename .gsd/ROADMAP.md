@@ -70,3 +70,8 @@
 **Status**: ✅ Complete
 **Objective**: Streamline the multi-provider architecture by unifying OpenAI and Tencent models under a single OpenRouter configuration.
 **Requirements**: REQ-08
+
+### Phase 13: Gemini Removal & Provider Cleanup
+**Status**: ⬜ Not Started
+**Objective**: Completely eliminate Gemini dependency and legacy orchestration code to standardize on the modern OpenRouter + Groq Hiring Panel architecture.
+**Requirements**: REQ-08

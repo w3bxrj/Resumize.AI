@@ -35,3 +35,8 @@
 **Status**: ✅ Complete
 **Objective**: Transform the MVP into a polished AI product with simulated intelligence stages, staggered reveals, and improved information hierarchy.
 **Requirements**: REQ-06
+
+### Phase 6: Intelligent Role Discovery & AI Experience Polish
+**Status**: ⬜ Not Started
+**Objective**: Upgrade the role selector to a searchable, categorized system and enhance AI perception with a pulsing orb and transitional career path analysis.
+**Requirements**: REQ-06

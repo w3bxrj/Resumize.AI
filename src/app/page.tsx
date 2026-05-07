@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const roles = ['Software Engineer', 'Product Manager', 'Data Scientist', 'UX Designer'];
 
@@ -10,6 +10,13 @@ export default function Home() {
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete'>('idle');
   const [score, setScore] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setFile(e.target.files[0]);
+    }
+  };
 
   // Fake AI analysis
   const handleGenerate = () => {
@@ -70,11 +77,15 @@ export default function Home() {
                 setFile(e.dataTransfer.files[0]);
               }
             }}
-            onClick={() => {
-              // Fake file selection
-              setFile(new File([""], "my-resume.pdf"));
-            }}
+            onClick={() => fileInputRef.current?.click()}
           >
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              style={{ display: 'none' }} 
+              accept=".pdf,.doc,.docx,.txt"
+              onChange={handleFileChange}
+            />
             <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
               {file ? (
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#86efac' }}>

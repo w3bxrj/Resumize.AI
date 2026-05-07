@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
-import { generateWithFallback } from '@/lib/ai-models';
-import { analysisSchema } from '@/lib/schema';
+import { analyzeResume } from '@/lib/ai/analyzeResume';
 
 // Allow this API route to run for up to 60 seconds
 export const maxDuration = 60;
@@ -13,12 +12,8 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File | null;
     const role = formData.get('role') as string | null;
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
-    }
-
-    if (!role) {
-      return NextResponse.json({ error: 'No target role provided' }, { status: 400 });
+    if (!file || !role) {
+      return NextResponse.json({ error: 'File and role are required' }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -45,17 +40,8 @@ export async function POST(req: NextRequest) {
       .trim()
       .slice(0, 6000);
 
-    // Call LLM using our resilient orchestration utility
-    const object = await generateWithFallback({
-      system: `You are an expert technical recruiter and resume reviewer.
-You are evaluating a candidate's resume for the role of "${role}".
-Analyze the provided resume text and extract structured feedback.
-Be brutal but constructive. If the resume is poor, the fit score should be low.
-Focus on measurable achievements and strong action verbs for bullet rewrites.
-Identify transferable skills the candidate has that are valuable for the target role.
-Identify 2-3 transitional or adjacent roles that fit the candidate's profile, especially if the current fit score is low.`,
-      prompt: `Here is the candidate's resume text:\n\n${cleanedText}`,
-    });
+    // Call LLM using our new multi-provider orchestration utility
+    const object = await analyzeResume(role, cleanedText);
 
     return NextResponse.json({ text: cleanedText, analysis: object });
 

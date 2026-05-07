@@ -3,11 +3,10 @@ import { googleProvider, groqProvider } from './providers';
 import { getSystemPrompt, getUserPrompt } from './prompts';
 import { analysisSchema } from '../schema';
 
-const GEMINI_MODEL = 'gemini-1.5-flash';
+const GEMINI_MODEL = 'gemini-1.5-flash-002'; // Use explicit version to avoid alias issues
 const GROQ_MODELS = [
   'llama-3.3-70b-versatile',
-  'deepseek-r1-distill-llama-70b',
-  'mixtral-8x7b'
+  'mixtral-8x7b-32768'
 ];
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -57,7 +56,7 @@ export async function analyzeResume(role: string, text: string) {
     try {
       console.log(`AI Orchestrator: Attempting Groq (${modelName})`);
       const { object } = await generateObject({
-        model: groqProvider(modelName),
+        model: groqProvider(modelName, { structuredOutputs: false }),
         schema: analysisSchema,
         system,
         prompt,

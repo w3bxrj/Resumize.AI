@@ -14,7 +14,7 @@
     "@tailwindcss/postcss": "^4.2.4",
     "ai": "^6.0.175",
     "mammoth": "^1.12.0",
-    "next": "15.1.0",
+    "next": "15.1.11",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^3.11.174",
     "react": "^19.0.0",

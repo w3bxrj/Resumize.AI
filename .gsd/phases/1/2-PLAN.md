@@ -23,6 +23,7 @@ Build the static UI shell for the single-page flow, featuring progressive disclo
     - Implement a "Hero/Header" section explaining the value proposition.
     - Implement a "Dropzone" UI (static for now) for resume uploads.
     - Implement a "Role Selection" UI (static dropdown or sleek toggle group).
+    - Include a placeholder results panel below the upload/role sections to represent the output (Fit Score, Missing Skills, Rewrites) so the progressive disclosure pattern is intact.
     - Apply the glassmorphism and subtle gradients from `globals.css` to make the UI look premium.
   </action>
   <verify>npm run build</verify>

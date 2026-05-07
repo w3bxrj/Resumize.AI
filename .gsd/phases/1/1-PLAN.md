@@ -35,12 +35,24 @@ Initialize the Next.js project with Vanilla CSS and set up the core design token
     - Clear the default Next.js boilerplate CSS in `src/app/globals.css`.
     - Add CSS variables for a modern, premium dark mode palette (soft backgrounds, subtle gradients, glassmorphism tokens).
     - Implement base utility classes for spacing, typography, and glass effects.
-    - Update `layout.tsx` to include an optimal modern font from Google Fonts (e.g., Inter or Outfit).
+    - Update `layout.tsx` to include an optimal modern font from Google Fonts (e.g., Inter or Outfit). Ensure the font import is kept local through `next/font/google` so the app stays clean and self-contained.
   </action>
   <verify>cat src/app/globals.css | grep -i "var(--"</verify>
   <done>globals.css contains the required design tokens and no Tailwind directives.</done>
 </task>
 
+<task type="auto">
+  <name>Define Shared Types and Schema</name>
+  <files>src/lib/types.ts, src/lib/schema.ts</files>
+  <action>
+    - Create `src/lib/types.ts` to define the role options (e.g., enum or union types for roles).
+    - Create `src/lib/schema.ts` to define the future analysis output shape (Fit Score, Missing Skills, Tailored Improvements, Suggested Bullet Rewrites).
+  </action>
+  <verify>cat src/lib/types.ts</verify>
+  <done>Types and schema files are created with correct interfaces/types.</done>
+</task>
+
 ## Success Criteria
 - [ ] Next.js app is initialized in the root directory.
 - [ ] Vanilla CSS design tokens are established in `globals.css`.
+- [ ] Shared types and schema are defined.

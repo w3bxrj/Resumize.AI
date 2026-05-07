@@ -1,7 +1,8 @@
-import { generateObject, generateText } from 'ai';
+import { generateText } from 'ai';
 import { groqProvider, gptModel, tencentModel } from './providers';
 import { getGroqSystemPrompt, getGPTSystemPrompt, getTencentSystemPrompt, getUserPrompt } from './prompts';
 import { analysisSchema, type AnalysisOutput } from '../schema';
+import { scoreAnalysis } from './scoreAnalysis';
 
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
 
@@ -40,10 +41,10 @@ async function analyzeWithGroq(role: string, text: string) {
       model: groqProvider(GROQ_MODEL),
       system: getGroqSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
-      abortSignal: AbortSignal.timeout(30000),
+      abortSignal: AbortSignal.timeout(45000),
     });
     const parsed = extractAndParseJSON(resultText);
-    return analysisSchema.parse(parsed);
+    return { provider: 'groq', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
     console.error("Panel: Groq failed:", error.message);
     throw error;
@@ -57,10 +58,10 @@ async function analyzeWithGPT(role: string, text: string) {
       model: gptModel,
       system: getGPTSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
-      abortSignal: AbortSignal.timeout(30000),
+      abortSignal: AbortSignal.timeout(45000),
     });
     const parsed = extractAndParseJSON(resultText);
-    return analysisSchema.parse(parsed);
+    return { provider: 'gpt', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
     console.error("Panel: GPT failed:", error.message);
     throw error;
@@ -74,14 +75,33 @@ async function analyzeWithTencent(role: string, text: string) {
       model: tencentModel,
       system: getTencentSystemPrompt(role) + "\n\nIMPORTANT: Return ONLY a valid JSON object.",
       prompt: getUserPrompt(text),
-      abortSignal: AbortSignal.timeout(30000),
+      abortSignal: AbortSignal.timeout(45000),
     });
     const parsed = extractAndParseJSON(resultText);
-    return analysisSchema.parse(parsed);
+    return { provider: 'tencent', data: analysisSchema.parse(parsed) };
   } catch (error: any) {
     console.error("Panel: Tencent failed:", error.message);
     throw error;
   }
+}
+
+function synthesizeCompositeResult(results: { provider: string, data: AnalysisOutput }[]): AnalysisOutput {
+  const findByProvider = (p: string) => results.find(r => r.provider === p)?.data || results[0].data;
+
+  const groqData = findByProvider('groq');
+  const gptData = findByProvider('gpt');
+  const tencentData = findByProvider('tencent');
+
+  // Multi-model synthesis: Pick best sections from specialists
+  return {
+    fit_score: Math.round(results.reduce((acc, r) => acc + r.data.fit_score, 0) / results.length),
+    verdict: gptData.verdict, // Strategic verdict from GPT OSS
+    strengths: tencentData.strengths, // Readability/Communication from Tencent
+    missing_skills: groqData.missing_skills, // Technical gaps from Groq
+    rewrite_suggestions: groqData.rewrite_suggestions, // Metric rewrites from Groq
+    transferable_skills: tencentData.transferable_skills, // Soft skills from Tencent
+    transitional_roadmap: gptData.transitional_roadmap, // Strategy from GPT OSS
+  };
 }
 
 export async function analyzeWithPanel(role: string, text: string): Promise<AnalysisOutput> {
@@ -94,16 +114,14 @@ export async function analyzeWithPanel(role: string, text: string): Promise<Anal
   ]);
 
   const successfulResults = results
-    .filter((r): r is PromiseFulfilledResult<AnalysisOutput> => r.status === 'fulfilled')
+    .filter((r): r is PromiseFulfilledResult<{ provider: string, data: AnalysisOutput }> => r.status === 'fulfilled')
     .map(r => r.value);
 
   if (successfulResults.length === 0) {
     throw new Error("All members of the AI Hiring Panel failed to respond.");
   }
 
-  // Placeholder for synthesis - will be implemented in Plan 11.3
-  console.log(`Hiring Panel: Received ${successfulResults.length} successful analyses. Synthesizing...`);
+  console.log(`Hiring Panel: Received ${successfulResults.length} successful analyses. Synthesizing composite result...`);
   
-  // For now, return the first successful result as a baseline
-  return successfulResults[0];
+  return synthesizeCompositeResult(successfulResults);
 }

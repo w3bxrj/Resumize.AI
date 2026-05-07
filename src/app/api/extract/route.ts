@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
-import { analyzeResume } from '@/lib/ai/analyzeResume';
+import { analyzeWithPanel } from '@/lib/ai/orchestrator';
 
 // Allow this API route to run for up to 60 seconds
 export const maxDuration = 60;
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
       .trim()
       .slice(0, 6000);
 
-    // Call LLM using our new multi-provider orchestration utility
-    const object = await analyzeResume(role, cleanedText);
+    // Call LLM using our new multi-model Hiring Panel orchestrator
+    const object = await analyzeWithPanel(role, cleanedText);
 
     return NextResponse.json({ text: cleanedText, analysis: object });
 

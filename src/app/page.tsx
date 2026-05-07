@@ -50,12 +50,14 @@ export default function Home() {
   }, {} as Record<string, string[]>);
 
   const loadingStages = [
-    'Uploading Resume...',
-    'Extracting Experience...',
-    'Identifying Transferable Skills...',
-    'Analyzing Career Alignment...',
-    'Generating Resume Optimizations...',
-    'Finalizing Recommendations...'
+    "Uploading Resume...",
+    "Extracting Experience...",
+    "Convening AI Hiring Panel...",
+    "Committee Member: Groq evaluating technical alignment...",
+    "Committee Member: GPT OSS mapping career strategy...",
+    "Committee Member: Tencent reviewing impact & clarity...",
+    "Synthesizing Committee Insights...",
+    "Finalizing Recommendations..."
   ];
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -92,7 +94,7 @@ export default function Home() {
         if (prev < loadingStages.length - 1) return prev + 1;
         return prev;
       });
-    }, 1500);
+    }, 1000);
 
     const waitTimeout = setTimeout(() => setShowLongWaitMessage(true), 8000);
 

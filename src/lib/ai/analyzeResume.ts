@@ -51,7 +51,7 @@ export async function analyzeResume(role: string, text: string) {
   }
 
   // 2. Fallback to Groq
-  console.log(`AI Orchestrator: Falling back to Groq...`);
+  console.warn(`AI Orchestrator: Gemini unavailable or failed. Switching to Groq.`);
   
   for (const modelName of GROQ_MODELS) {
     try {

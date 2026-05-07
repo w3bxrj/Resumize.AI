@@ -51,15 +51,15 @@ export async function POST(req: NextRequest) {
     // Mask specific provider errors (429, 503, etc.) with user-friendly messages
     const status = error?.status || 500;
     
-    if (status === 429 || status === 503 || error.message?.includes('model') || error.message?.includes('limit')) {
+    if (status === 429 || status === 503 || error.message?.toLowerCase().includes('busy') || error.message?.toLowerCase().includes('fail') || error.message?.toLowerCase().includes('respond')) {
       return NextResponse.json(
-        { error: 'AI systems are currently busy. Retrying analysis...' }, 
+        { error: 'AI analysis is temporarily busy. Retrying...' }, 
         { status: 503 }
       );
     }
 
     return NextResponse.json(
-      { error: 'Analysis failed. Please try again with a different file.' }, 
+      { error: 'Analysis took longer than expected. Please retry.' }, 
       { status: 500 }
     );
   }

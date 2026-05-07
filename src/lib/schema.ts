@@ -8,7 +8,8 @@ export const analysisSchema = z.object({
     original: z.string().describe('An original bullet point from the resume that is weak.'),
     suggested: z.string().describe('A stronger, metric-driven rewrite of the original bullet.'),
     reasoning: z.string().describe('Brief explanation of why the new bullet is better.')
-  })).describe('A list of 2-3 bullet point rewrites.')
+  })).describe('A list of 2-3 bullet point rewrites.'),
+  transferableSkills: z.array(z.string()).describe('A list of skills the candidate has that are valuable for this role, even if not an exact match.')
 });
 
 export type AnalysisOutput = z.infer<typeof analysisSchema>;

@@ -10,9 +10,24 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'complete'>('idle');
+  const [loadingStage, setLoadingStage] = useState(0);
   const [analysis, setAnalysis] = useState<AnalysisOutput | null>(null);
   const [score, setScore] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const getFitLabel = (score: number) => {
+    if (score >= 70) return { label: 'Strong Match', color: '#86efac' };
+    if (score >= 40) return { label: 'Moderate Match', color: '#93c5fd' };
+    return { label: 'Weak Match', color: '#fca5a5' };
+  };
+
+  const loadingStages = [
+    'Uploading Resume...',
+    'Extracting Experience...',
+    'Analyzing Role Match...',
+    'Generating Improvements...',
+    'Finalizing Recommendations...'
+  ];
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -37,9 +52,18 @@ export default function Home() {
     }
 
     setStatus('analyzing');
+    setLoadingStage(0);
     setAnalysis(null);
     setScore(0);
     
+    // Start loading stage simulation
+    const stageInterval = setInterval(() => {
+      setLoadingStage(prev => {
+        if (prev < loadingStages.length - 1) return prev + 1;
+        return prev;
+      });
+    }, 1500);
+
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -56,10 +80,17 @@ export default function Home() {
       }
 
       const data = await res.json();
-      setAnalysis(data.analysis);
-      setStatus('complete');
+      
+      // Ensure the "Finalizing" stage is seen
+      setLoadingStage(loadingStages.length - 1);
+      setTimeout(() => {
+        clearInterval(stageInterval);
+        setAnalysis(data.analysis);
+        setStatus('complete');
+      }, 800);
 
     } catch (error: any) {
+      clearInterval(stageInterval);
       console.error(error);
       setStatus('idle');
       alert(error.message || 'An unexpected error occurred. Please try again.');
@@ -180,80 +211,136 @@ export default function Home() {
             <section className="glass-panel animate-fade-in-up" style={{ marginTop: '32px', borderLeft: '4px solid var(--accent-color)' }}>
               
               {status === 'analyzing' || !analysis ? (
-                // Shimmering Loading State
-                <div>
-                  <h2 style={{ fontSize: '1.5rem', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div className="skeleton" style={{ width: '24px', height: '24px', borderRadius: '50%' }}></div>
-                    <span className="text-gradient">AI is thinking...</span>
+                // AI Perception Loading State
+                <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                  <h2 style={{ fontSize: '1.5rem', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+                    <div className="skeleton" style={{ width: '32px', height: '32px', borderRadius: '50%' }}></div>
+                    <span className="text-gradient" style={{ transition: 'all 0.3s' }}>
+                      {loadingStages[loadingStage]}
+                    </span>
                   </h2>
-                  <div style={{ display: 'flex', gap: '24px', marginBottom: '32px' }}>
-                    <div className="skeleton" style={{ flex: 1, height: '120px', borderRadius: '12px' }}></div>
-                    <div className="skeleton" style={{ flex: 2, height: '120px', borderRadius: '12px' }}></div>
+                  <div style={{ width: '100%', maxWidth: '400px', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '10px', margin: '0 auto 24px', overflow: 'hidden' }}>
+                    <div 
+                      style={{ 
+                        width: `${((loadingStage + 1) / loadingStages.length) * 100}%`, 
+                        height: '100%', 
+                        background: 'linear-gradient(to right, #3b82f6, #8b5cf6)', 
+                        transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)',
+                        boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)'
+                      }} 
+                    />
                   </div>
-                  <div>
-                    <div className="skeleton" style={{ height: '24px', width: '200px', marginBottom: '16px' }}></div>
-                    <div className="skeleton" style={{ height: '80px', width: '100%', borderRadius: '8px' }}></div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {loadingStages.map((stage, idx) => (
+                      <div key={idx} style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center', 
+                        gap: '8px', 
+                        fontSize: '0.875rem', 
+                        opacity: idx <= loadingStage ? 1 : 0.3,
+                        color: idx < loadingStage ? '#86efac' : idx === loadingStage ? 'var(--text-primary)' : 'var(--text-secondary)', 
+                        transition: 'all 0.3s',
+                        transform: idx === loadingStage ? 'scale(1.05)' : 'scale(1)'
+                      }}>
+                         {idx < loadingStage ? (
+                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                         ) : idx === loadingStage ? (
+                           <div className="animate-pulse" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-color)' }}></div>
+                         ) : (
+                           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }}></div>
+                         )}
+                         {stage}
+                      </div>
+                    ))}
                   </div>
                 </div>
               ) : (
                 // Actual Results State
-                <div>
-                  <h2 style={{ fontSize: '1.5rem', marginBottom: '24px' }}>Analysis Results for {selectedRole}</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
                   
-                  <div style={{ display: 'flex', gap: '24px', marginBottom: '32px' }}>
-                    <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '3.5rem', fontWeight: 800, color: 'var(--accent-color)', lineHeight: 1 }}>{score}%</div>
-                      <div style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>Fit Score</div>
+                  {/* Top Summary Card */}
+                  <div className="glass-panel animate-fade-in-up" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', padding: '32px', display: 'flex', alignItems: 'center', gap: '32px', flexWrap: 'wrap' }}>
+                    <div style={{ position: 'relative', width: '120px', height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg width="120" height="120" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="8" />
+                        <circle cx="50" cy="50" r="45" fill="none" stroke={getFitLabel(score).color} strokeWidth="8" strokeDasharray={`${(score / 100) * 282.6} 282.6`} strokeDashoffset="0" strokeLinecap="round" transform="rotate(-90 50 50)" style={{ transition: 'stroke-dasharray 1s ease-out' }} />
+                      </svg>
+                      <div style={{ position: 'absolute', fontSize: '1.75rem', fontWeight: 800 }}>{score}%</div>
                     </div>
-                    <div style={{ flex: 2, background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '12px' }}>
-                      <h4 style={{ marginBottom: '12px' }}>Missing Skills</h4>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {analysis.missingSkills.map((skill, index) => (
-                          <span 
-                            key={skill} 
-                            className="skill-pill animate-fade-in-up" 
-                            style={{ 
-                              background: 'rgba(59, 130, 246, 0.15)', 
-                              color: '#93c5fd', 
-                              border: '1px solid rgba(59, 130, 246, 0.3)',
-                              padding: '6px 14px', 
-                              borderRadius: '16px', 
-                              fontSize: '0.875rem',
-                              animationDelay: `${index * 0.1}s`,
-                              cursor: 'default'
-                            }}
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
+                    <div style={{ flex: 1, minWidth: '300px' }}>
+                      <div style={{ fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-secondary)', marginBottom: '4px' }}>AI Verdict</div>
+                      <h2 style={{ fontSize: '2.25rem', fontWeight: 800, color: getFitLabel(score).color, marginBottom: '8px' }}>{getFitLabel(score).label}</h2>
+                      <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                        The AI analyzed your background and identified {analysis.transferableSkills.length} key strengths relevant to the {selectedRole} role.
+                      </p>
                     </div>
                   </div>
 
-                  <div style={{ marginBottom: '32px' }}>
-                    <h4 style={{ marginBottom: '12px' }}>Key Improvements</h4>
-                    <ul style={{ color: 'var(--text-secondary)', paddingLeft: '20px' }}>
+                  {/* Skills Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '32px' }}>
+                     {/* Missing Skills */}
+                     <div className="animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+                        <h4 style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.1rem' }}>
+                           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                           Gaps to Close
+                        </h4>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                           {analysis.missingSkills.map((skill, idx) => (
+                              <span key={idx} className="skill-pill" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '6px 14px', borderRadius: '16px', fontSize: '0.875rem' }}>{skill}</span>
+                           ))}
+                        </div>
+                     </div>
+                     {/* Transferable Skills */}
+                     <div className="animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+                        <h4 style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.1rem' }}>
+                           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#86efac" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                           Transferable Strengths
+                        </h4>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                           {analysis.transferableSkills.map((skill, idx) => (
+                              <span key={idx} className="skill-pill" style={{ background: 'rgba(34, 197, 94, 0.1)', color: '#86efac', border: '1px solid rgba(34, 197, 94, 0.2)', padding: '6px 14px', borderRadius: '16px', fontSize: '0.875rem' }}>{skill}</span>
+                           ))}
+                        </div>
+                     </div>
+                  </div>
+
+                  <div className="animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+                    <h4 style={{ marginBottom: '16px', fontSize: '1.1rem' }}>Strategic Roadmap</h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       {analysis.tailoredImprovements.map((imp, idx) => (
-                        <li key={idx} style={{ marginBottom: '8px' }}>{imp}</li>
+                        <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', gap: '16px', alignItems: 'center' }}>
+                           <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}>{idx + 1}</div>
+                           <div style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>{imp}</div>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
 
-                  <div>
-                    <h4 style={{ marginBottom: '16px' }}>Suggested Bullet Rewrites</h4>
-                    {analysis.bulletRewrites.map((rewrite, idx) => (
-                      <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '8px', marginBottom: '16px', borderLeft: '2px solid #86efac' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '8px' }}>Original</div>
-                        <p style={{ marginBottom: '16px', textDecoration: 'line-through', opacity: 0.7 }}>{rewrite.original}</p>
-                        <div style={{ color: '#86efac', fontSize: '0.875rem', marginBottom: '8px', fontWeight: 600 }}>Suggested</div>
-                        <p style={{ fontSize: '1.05rem', marginBottom: '8px' }}>{rewrite.suggested}</p>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>Reason: {rewrite.reasoning}</div>
-                      </div>
-                    ))}
+                  <div className="animate-fade-in-up" style={{ animationDelay: '0.5s' }}>
+                    <h4 style={{ marginBottom: '20px', fontSize: '1.1rem' }}>Resume Rewrite Suggestions</h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      {analysis.bulletRewrites.map((rewrite, idx) => (
+                        <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '24px', borderRadius: '16px', borderLeft: '4px solid #86efac', transition: 'all 0.3s' }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Original Impact</div>
+                          <p style={{ marginBottom: '20px', textDecoration: 'line-through', opacity: 0.6, fontSize: '0.95rem' }}>{rewrite.original}</p>
+                          
+                          <div style={{ color: '#86efac', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px', fontWeight: 700 }}>Suggested AI Optimization</div>
+                          <p style={{ fontSize: '1.1rem', marginBottom: '16px', fontWeight: 500, lineHeight: 1.5 }}>{rewrite.suggested}</p>
+                          
+                          <details style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '16px' }}>
+                            <summary style={{ fontSize: '0.8rem', color: 'var(--accent-color)', cursor: 'pointer', fontWeight: 600, userSelect: 'none' }}>View AI Reasoning</summary>
+                            <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: '12px', lineHeight: 1.6, background: 'rgba(0,0,0,0.2)', padding: '12px', borderRadius: '8px' }}>
+                              {rewrite.reasoning}
+                            </div>
+                          </details>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                   
-                  <div style={{ marginTop: '32px', textAlign: 'center' }}>
-                    <button className="btn-primary" style={{ background: 'transparent', border: '1px solid var(--accent-color)' }} onClick={() => setStatus('idle')}>
+                  <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                    <button className="btn-primary" style={{ background: 'transparent', border: '1px solid var(--accent-color)', padding: '12px 32px' }} onClick={() => setStatus('idle')}>
                       Analyze Another Resume
                     </button>
                   </div>
